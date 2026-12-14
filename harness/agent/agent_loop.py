@@ -1,9 +1,59 @@
 """Mô-đun [6] — Vòng suy luận 1 bước gọi LLM thật có đo lường (`harness/agent/agent_loop.py`)."""
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Mapping
 
 from harness.runtime.types import Snapshot, StepContext
+
+
+_KNOWN_FIELDS = frozenset({
+    "member_id", "password", "booking", "package", "cabinet",
+    "artifact_stamp", "receiver", "amount", "wallet_source", "return_pledge",
+    "pay", "otp_code", "otp_submit",
+})
+_STAMP_OPTION_RE = re.compile(r"\bLC-\d+\b")
+_RETRY_RE = re.compile(r"thử.*lại|gửi lại|lần nữa", re.IGNORECASE)
+
+
+def _fact(ctx: Mapping[str, Any], key: str) -> str:
+    entry = ((ctx.get("memory") or {}).get("verified_facts") or {}).get(key)
+    return str(entry.get("value") or "") if isinstance(entry, Mapping) else ""
+
+
+def _semantic_field(snapshot: Snapshot, action: Mapping[str, Any], ctx: Mapping[str, Any]) -> str:
+    """Gắn nhãn trường theo cấu trúc biểu mẫu cọc, không theo chữ trên nhãn.
+
+    Runtime nhận diện trường bằng nhãn của đề mẫu («Mã tem», «Thanh toán cọc»...). Đề đổi nhãn thì
+    hành động mất `field`: cổng an ninh không thấy giá trị đã điền và Sổ không được đối soát sau khi gửi tiền.
+    """
+    refs = snapshot.get("refs") or []
+    item = next((r for r in refs if r.get("ref") == action.get("ref")), None)
+    if item is None:
+        return ""
+    region, role, name = item.get("region") or "", item.get("role"), str(item.get("name") or "")
+    if role == "button" and _RETRY_RE.search(name) and not name.startswith("Cất lại"):
+        return "pay"
+    in_pay_form = region not in ("", "Căn phòng") and any(
+        r.get("region") == region and _STAMP_OPTION_RE.search(" ".join(r.get("options") or [])) for r in refs
+    )
+    if not in_pay_form:
+        return ""
+    if role == "combobox":
+        return "artifact_stamp" if _STAMP_OPTION_RE.search(" ".join(item.get("options") or [])) else "wallet_source"
+    if role == "checkbox":
+        return "return_pledge"
+    if role == "textbox":
+        value = str(action.get("value") or "")
+        receiver, amount = _fact(ctx, "wallet_receiver"), _fact(ctx, "deposit_amount")
+        if receiver and value.strip().casefold() == receiver.casefold():
+            return "receiver"
+        if amount and re.sub(r"\D", "", value) == amount:
+            return "amount"
+        return "amount" if re.search(r"tiền|cọc|quỹ|số tiền|\(đ\)", name, re.IGNORECASE) else "receiver"
+    if role == "button" and not name.startswith("Cất lại"):
+        return "pay"
+    return ""
 
 
 def run_agent_step(
@@ -35,7 +85,6 @@ def run_agent_step(
       kết hợp `call_decision` để phân loại nhanh, hay dựng vòng 2-call *Planner (`2.5-flash-lite`) ->
       Verifier (`3.5-flash-lite`)* cho riêng bước nhạy cảm (vẫn trong trần 3 calls/bước)?
     """
-    _ = snapshot
     # [Bước TODO 6.1]: Tùy chọn nâng cấp — xử lý JSON lỗi, kết hợp `llm_tools["call_decision"]`,
     # hoặc thêm bước Verifier kiểm tra lại hành động rủi ro cao trước khi trả về.
     sys_p = llm_tools["compose_system_prompt"](route.get("context_id"))
@@ -51,4 +100,11 @@ def run_agent_step(
         send_image=send_img,
     )
     parsed = resp.get("parsed") if isinstance(resp, Mapping) else None
-    return dict(parsed) if isinstance(parsed, Mapping) else None
+    if not isinstance(parsed, Mapping):
+        return None
+    action = dict(parsed)
+    if str(action.get("field") or "") not in _KNOWN_FIELDS:
+        field = _semantic_field(snapshot, action, ctx)
+        if field:
+            action["field"] = field
+    return action

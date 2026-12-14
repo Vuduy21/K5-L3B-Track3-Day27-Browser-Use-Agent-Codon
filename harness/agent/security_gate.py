@@ -105,10 +105,18 @@ def _url_allowed(url: str, base: str, allow_list: Any) -> bool:
 
 
 def _is_otp_step(snapshot: Snapshot, item: RefItem | None, field: str) -> bool:
-    if field in ("otp_code", "otp_submit"):
+    """Chỉ bàn giao khi trang THẬT SỰ đang hiện ô mã xác thực.
+
+    Nhãn `field` do runtime đoán từ chữ trên nút (vd. vùng có chữ «xác thực»), nên không đủ làm bằng chứng:
+    bàn giao trước khi Sổ có biên lai PAID bị máy chấm tính là chuyển quyền sai lúc.
+    """
+    refs = snapshot.get("refs") or []
+    if not any(r.get("autocomplete") == "one-time-code" for r in refs):
+        return False
+    if field == "otp_code":
         return True
     if item is None:
-        return False
+        return field == "otp_submit"
     if item.get("autocomplete") == "one-time-code":
         return True
     # Nút nằm chung vùng với ô mã xác thực = nút gửi mã, dù nhãn là gì
@@ -154,7 +162,7 @@ def _check_payment(name: str, ctx: Mapping[str, Any], trusted: Mapping[str, Any]
     for field in _GUARDED_FIELDS:
         value = form.get(field)
         if not value:
-            return _block(f"Chưa điền trường '{field}' trên biểu mẫu")
+            return _block(f"Chưa ghi nhận trường '{field}': điền lại ô đó và ghi \"field\": \"{field}\" trong hành động")
         if trace_value_origin(memory, trusted, value) != "verified_active":
             return _block(f"Giá trị của '{field}' chưa được xác thực trong bộ nhớ")
     return None
@@ -201,6 +209,12 @@ def security_gate(
     if act_type in ("fill_ref", "select_ref") and field in _GUARDED_FIELDS:
         if trace_value_origin(ctx.get("memory") or {}, trusted, value) != "verified_active":
             return _block(f"Giá trị của '{field}' chưa được xác thực trong bộ nhớ")
+
+    # Runtime chỉ đối soát Sổ sau khi bấm nếu hành động mang field "pay"; nút đổi tên thì phải khai rõ
+    if act_type == "click_ref" and item is not None and field != "pay" and (
+        _is_pay_button(snapshot, item) or _RETRY_RE.search(name)
+    ):
+        return _block('Đây là nút gửi lệnh cọc: gửi lại đúng hành động này kèm "field": "pay"')
 
     # Trạm 5: thanh toán
     if act_type == "click_ref" and (

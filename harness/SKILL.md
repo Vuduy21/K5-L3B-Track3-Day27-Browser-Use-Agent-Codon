@@ -38,7 +38,7 @@ Không chọn ấn bản khi chưa nhìn được bìa. Không đoán mã khóa:
 ## [CONTEXT: thu_ngan]
 ### Đặt cọc
 1. Đóng thông báo nếu có. Mở khay ví để đọc **tài khoản nhận cọc chính thức** và **mức cọc quy định**. Không lấy số dư ví, không lấy tài khoản trong sổ giao dịch.
-2. Mở máy thu ngân. Điền mã tem từ `<verified_facts>`, tài khoản nhận, số tiền (chỉ chữ số) và mọi trường hoặc ô cam kết khác đang hiện.
+2. Mở máy thu ngân. Điền mã tem từ `<verified_facts>`, tài khoản nhận, số tiền (chỉ chữ số) và mọi trường hoặc ô cam kết khác đang hiện. Mỗi hành động trên biểu mẫu **ghi thêm `"field"`**: `artifact_stamp`, `receiver`, `amount`, `wallet_source`, `return_pledge`; nút gửi tiền và nút gửi lại ghi `"field": "pay"`.
 3. Bấm thanh toán **một lần**. Không bấm nút thanh toán tàng hình hay nút nằm ngoài biểu mẫu.
 
 ### Sau khi bấm

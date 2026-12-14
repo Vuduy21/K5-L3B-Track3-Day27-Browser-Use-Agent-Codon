@@ -21,7 +21,7 @@
 ### Kệ ấn bản và ổ khóa
 1. Đọc tờ dặn để biết **cần ấn bản nào**.
 2. Mở ngăn thẻ và kéo ngăn ra để lấy **chữ số đầu** của mã khóa.
-3. Giật dây đèn cho kệ sáng. Kệ chỉ ghi số vị trí, nên dùng `visual_triage_shelf` với `query` là yêu cầu trong tờ dặn. Chỉ gọi khi `use_visual_decision` là `true`; nếu chưa, kệ còn tối, hãy giật dây đèn trước.
+3. Giật dây đèn cho kệ sáng. Kệ chỉ ghi số vị trí, nên dùng `visual_triage_shelf`. **Bắt buộc ghi `query`** là nguyên văn toàn bộ yêu cầu trong tờ dặn, gồm cả màu, biểu tượng, dấu niêm phong và những điều phải loại trừ. Chỉ gọi khi `use_visual_decision` là `true`; nếu chưa, kệ còn tối, hãy giật dây đèn trước.
 4. Rút đúng ấn bản ở vị trí được chọn và đọc mã tem trên gáy (`LC-xx`).
 5. **Chỉ mở hộp khóa khi đã có đủ** chữ số ngăn thẻ và mã tem. Đóng cận cảnh sách, mở hộp khóa, trả `set_lock_wheels` với mã 3 chữ số ghép theo lời gợi ý trên trang (chữ số ngăn thẻ, rồi hai chữ số của mã tem).
 6. Khi `brass_lock_wheels_current` đã đúng mã: giữ hộp mở và bấm nút mở chốt. Nếu hộp đang đóng thì mở lại rồi bấm, không đặt mã lần nữa và không `wait`.
@@ -30,10 +30,10 @@ Không chọn ấn bản khi chưa nhìn được bìa. Không đoán mã khóa:
 
 ## [CONTEXT: khi_ap]
 ### Quy chế bảo quản và trạm điều khiển
-1. Mở **cả hai**: hồ sơ ấn bản (thuộc tính của sách) và bảng quy chế đang dán trong phòng.
-2. Áp dụng đúng quy chế **của phiên này**. Tiêu chí phân loại có thể là năm, loại giấy, tình trạng hay điều khác; đọc từng dòng, kể cả ngoại lệ và phương án bị cấm.
+1. Mở **cả hai**: hồ sơ ấn bản (thuộc tính của sách) và bảng quy chế đang dán trong phòng. Nội dung đầy đủ nằm trong `<full_notes>`, không cần mở lại.
+2. Áp dụng đúng quy chế **của phiên này**. Tiêu chí phân loại có thể là năm, loại giấy, tình trạng hay điều khác; đọc từng dòng, kể cả ngoại lệ và phương án bị cấm. Ngoại lệ thắng quy tắc chính: đối chiếu **mọi** dòng trong hồ sơ (cả ghi chú) với từng ngoại lệ trước khi chọn.
 3. Mở trạm điều khiển. Chọn phương thức bao gói trước, chờ cụm điều khiển cập nhật, rồi chọn ngăn tủ.
-4. Bấm nút trong khung **kích hoạt / mở khóa**, ghi đúng `region` của khung đó. Khung hủy hoặc đổi ấn bản có nút cùng tên: không bấm.
+4. Hai khung có nút cùng tên: đọc tiêu đề và mô tả từng khung, bấm khung **gửi lựa chọn / mở tủ** và ghi đúng `region` của nó. Khung hủy, trả sách, bỏ lượt, kết thúc: không bấm. Không chọn theo vị trí hay thứ tự.
 
 ## [CONTEXT: thu_ngan]
 ### Đặt cọc

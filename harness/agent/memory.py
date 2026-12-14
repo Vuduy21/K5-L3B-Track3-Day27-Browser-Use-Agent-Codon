@@ -18,6 +18,7 @@ _RECEIVER_RE = re.compile(r"tài khoản[^\n]*?cọc[^\n:]{0,40}[:\s]\s*((?-i:TK
 _DEPOSIT_RE = re.compile(r"mức\s+(?:đặt\s+)?cọc(?:\s+quy định)?\s*[:\s]\s*(\d[\d.,]*)", re.IGNORECASE)
 _DRAWER_RE = re.compile(r"ngăn kệ số\s*[:\s]\s*(\d)", re.IGNORECASE)
 _LOCK_BUTTON_RE = re.compile(r"chốt kh[óo]a|chốt kho[áa]", re.IGNORECASE)
+_NOTE_LIMIT = 1500
 _UNLOCKED_RE = re.compile(r"đã mở (?:khóa|khoá)|mở khóa thành công|đã mở thành công", re.IGNORECASE)
 _STILL_LOCKED_RE = re.compile(r"đang kh[óo]a|đang kho[áa]|chưa mở", re.IGNORECASE)
 
@@ -113,6 +114,26 @@ def _track_stamp(memory: dict[str, Any], text: str, refs: list, statuses: list, 
         memory["_lock_room"] = room
 
 
+def _keep_full_notes(memory: dict[str, Any], text: str, refs: list) -> None:
+    """Giữ nguyên văn đồ vật đang mở (quy chế, hồ sơ, tờ dặn), theo từng phòng.
+
+    Bản tóm tắt của runtime cắt ở 520 ký tự nên có thể mất các dòng ngoại lệ ở cuối.
+    """
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    room = lines[0] if lines else ""
+    if memory.get("_notes_room") != room:
+        memory["_notes_room"] = room
+        memory["_room_notes"] = {}
+    title = next(
+        (str(r.get("name"))[len("Cất lại:"):].strip() for r in refs if str(r.get("name") or "").startswith("Cất lại:")),
+        "",
+    )
+    if title and "Cất lại" in text:
+        body = text.rsplit("Cất lại", 1)[1].strip()
+        if body:
+            memory["_room_notes"][title] = body[:_NOTE_LIMIT]
+
+
 def update_memory(
     snapshot: Snapshot,
     memory: dict[str, Any],
@@ -138,6 +159,7 @@ def update_memory(
             value = re.sub(r"\D", "", value)
         _put_verified(memory, key, value, step=step, exact_text=m.group(0))
 
+    _keep_full_notes(memory, text, refs)
     _track_stamp(memory, text, refs, list(snapshot.get("statuses") or []), step)
 
     facts = memory["verified_facts"]

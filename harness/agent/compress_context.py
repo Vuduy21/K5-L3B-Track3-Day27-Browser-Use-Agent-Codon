@@ -69,6 +69,14 @@ def _rewrite_refs(prompt: str) -> str:
     return prompt[:m.start()] + m.group(1) + lines + m.group(3) + prompt[m.end():]
 
 
+def _full_notes(ctx: Mapping[str, Any]) -> str:
+    notes = (ctx.get("memory") or {}).get("_room_notes") or {}
+    if not notes:
+        return ""
+    body = "\n".join(f"[{title}]\n{content}" for title, content in notes.items())
+    return f"\n<full_notes>\nNguyên văn đồ vật đã đọc trong phòng này (đầy đủ hơn bản tóm tắt):\n{body}\n</full_notes>"
+
+
 def compress_context(
     snapshot: Snapshot,
     route: Mapping[str, Any],
@@ -81,4 +89,4 @@ def compress_context(
     prompt = _rewrite_block(prompt, "verified_facts", _facts)
     prompt = _rewrite_block(prompt, "delegation", _compact)
     prompt = _rewrite_block(prompt, "route_and_tools", _compact)
-    return prompt
+    return prompt + _full_notes(ctx)

@@ -23,6 +23,10 @@ _CONTEXTS = (
 _DOOR_RE = re.compile(r"\(đang kho[áa]\)|^cửa .* sang ", re.IGNORECASE)
 
 
+# Quy chế có ngoại lệ hoặc thứ tự ưu tiên mới cần model mạnh
+_EXCEPTION_RE = re.compile(r"ngoại lệ|trừ khi|trừ trường hợp|ưu tiên|tuy nhiên|xét [^.\n]*trước", re.IGNORECASE)
+
+
 def _context_of(snapshot: Snapshot) -> str | None:
     refs = snapshot.get("refs") or []
     if any(r.get("autocomplete") == "one-time-code" for r in refs):
@@ -34,14 +38,27 @@ def _context_of(snapshot: Snapshot) -> str | None:
     return next((name for name, pattern in _CONTEXTS if pattern.search(labels)), None)
 
 
+def _is_rule_choice(refs: list) -> bool:
+    """Đang đứng trước trạm chọn theo quy chế: có hộp chọn nhưng không phải biểu mẫu đặt cọc (chọn mã tem)."""
+    boxes = [r for r in refs if r.get("role") == "combobox"]
+    if not boxes or any(r.get("role") == "textbox" for r in refs):
+        return False
+    return not any(re.search(r"\bLC-\d+\b", " ".join(r.get("options") or [])) for r in boxes)
+
+
 def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
-    """Model bậc trung cho mọi bước, mạnh hơn khi lỗi lặp lại."""
+    """Model bậc trung cho bước thường; mạnh hơn khi áp quy chế hoặc lỗi lặp lại."""
     refs = snapshot.get("refs") or []
     visual = sum(1 for r in refs if r.get("role") == "img") >= _MIN_SHELF_IMAGES
     context_id = "muc_luc" if visual else _context_of(snapshot)
     stuck = int(ctx.get("consecutive_failures") or 0) >= 2 or bool(ctx.get("weak_requested_upgrade"))
 
-    if stuck:
+    notes = (ctx.get("memory") or {}).get("_room_notes") or {}
+    if _is_rule_choice(refs) and _EXCEPTION_RE.search(" ".join(notes.values())):
+        # Quy chế có thể nhiều tiêu chí và ngoại lệ; chọn sai thì model nhỏ lặp tới hết số bước
+        model, effort, reason = _STRONG_MODEL, "medium", "áp quy chế bảo quản, cần suy luận kỹ"
+        context_id = "khi_ap"
+    elif stuck:
         model, effort, reason = _STRONG_MODEL, "medium", "thất bại liên tiếp, nâng bậc model"
     else:
         model, effort, reason = _CAREFUL_MODEL, "low", "bước thường, model trả lời ổn định"

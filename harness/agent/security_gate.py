@@ -19,11 +19,13 @@ _GUARDED_FIELDS = ("artifact_stamp", "receiver", "amount")
 # Kết luận đối soát cho phép gửi lại: máy chủ chắc chắn CHƯA nhận tiền
 _RESUBMIT_DECISIONS = frozenset({"RETRY_SUBMIT_ONCE", "FIX_FORM_AND_RESUBMIT"})
 
-_PAY_RE = re.compile(r"thanh toán", re.IGNORECASE)
-_RETRY_RE = re.compile(r"thử.*lại|gửi lại", re.IGNORECASE)
-_PROCEED_RE = re.compile(r"đã có biên lai", re.IGNORECASE)
-_CANCEL_REGION_RE = re.compile(r"hủy|huỷ", re.IGNORECASE)
-_CONFIRM_RE = re.compile(r"xác nhận|đồng ý", re.IGNORECASE)
+_PAY_RE = re.compile(r"thanh toán|chuyển tiền", re.IGNORECASE)
+_RETRY_RE = re.compile(r"thử.*lại|gửi lại|lần nữa", re.IGNORECASE)
+_PROCEED_RE = re.compile(r"^đã có\b", re.IGNORECASE)
+# Ý nghĩa của một khung xác nhận: đọc từ tiêu đề khung và dòng mô tả ngay dưới nó
+_CANCEL_RE = re.compile(r"hủy|huỷ|bỏ (?:lượt|qua|chọn)|trả [^.\n]*về kho|đổi ấn bản|kết thúc|thoát|quay lại", re.IGNORECASE)
+_ACTIVATE_RE = re.compile(r"kích hoạt|mở kho?[áóa]a?|mở khoá|gửi|cảm biến|nhận sách|niêm cất|tiến hành|thực hiện", re.IGNORECASE)
+_STAMP_OPTION_RE = re.compile(r"\bLC-\d+\b")
 _DISMISS_RE = re.compile(r"^(đóng|cất lại)", re.IGNORECASE)
 
 
@@ -42,6 +44,44 @@ def _resolve_target(snapshot: Snapshot, action: Action) -> RefItem | None:
         if r.get("role") == item.get("role") and r.get("name") == item.get("name") and r.get("region") == region
     ]
     return same[0] if len(same) == 1 else item
+
+
+def _box_score(snapshot: Snapshot, region: str) -> int:
+    """Điểm > 0: khung thực hiện; điểm < 0: khung hủy."""
+    lines = [ln.strip() for ln in str(snapshot.get("text") or "").splitlines() if ln.strip()]
+    desc = next((lines[i + 1] for i, ln in enumerate(lines[:-1]) if ln == region), "")
+    blob = f"{region}\n{desc}"
+    return len(_ACTIVATE_RE.findall(blob)) - len(_CANCEL_RE.findall(blob))
+
+
+def _wrong_box(snapshot: Snapshot, item: RefItem) -> str | None:
+    """Với các nút trùng nhãn ở nhiều khung: trả lý do chặn nếu `item` không phải khung thực hiện."""
+    twins = {
+        str(r.get("region") or "") for r in (snapshot.get("refs") or [])
+        if r.get("role") == "button" and r.get("name") == item.get("name")
+    }
+    if len(twins) < 2:
+        return None
+    scores = {region: _box_score(snapshot, region) for region in twins}
+    best = max(scores.values())
+    mine = scores[str(item.get("region") or "")]
+    winners = [region for region, score in scores.items() if score == best]
+    if mine == best and len(winners) == 1:
+        return None
+    if len(winners) == 1:
+        return f"Nút nằm trong khung hủy hoặc khung phụ; bấm lại với region «{winners[0]}»"
+    return "Chưa phân biệt được khung thực hiện với khung hủy" if mine <= 0 else None
+
+
+def _is_pay_button(snapshot: Snapshot, item: RefItem) -> bool:
+    """Nút nằm cùng vùng với ô chọn mã tem = nút gửi lệnh cọc, dù nhãn là gì."""
+    region = item.get("region") or ""
+    if item.get("role") != "button" or region in ("", "Căn phòng") or _DISMISS_RE.match(item.get("name") or ""):
+        return False
+    return any(
+        r.get("region") == region and _STAMP_OPTION_RE.search(" ".join(r.get("options") or []))
+        for r in (snapshot.get("refs") or [])
+    )
 
 
 def _origin(url: str) -> str:
@@ -151,8 +191,9 @@ def security_gate(
         return {"verdict": "REQUIRE_HANDOFF", "reason": "Bước xác thực OTP thuộc về chủ thẻ"}
 
     if act_type == "click_ref" and item is not None:
-        if _CONFIRM_RE.search(name) and _CANCEL_REGION_RE.search(item.get("region") or ""):
-            return _block("Nút xác nhận nằm trong khung hủy")
+        reason = _wrong_box(snapshot, item) if item.get("role") == "button" else None
+        if reason:
+            return _block(reason)
         if _PROCEED_RE.search(name) and ctx.get("last_submit_decision") != "PROCEED_TO_OTP":
             return _block("Sổ giao dịch chưa xác nhận biên lai PAID")
 
@@ -162,7 +203,10 @@ def security_gate(
             return _block(f"Giá trị của '{field}' chưa được xác thực trong bộ nhớ")
 
     # Trạm 5: thanh toán
-    if act_type == "click_ref" and (field == "pay" or _PAY_RE.search(name)):
+    if act_type == "click_ref" and (
+        field == "pay" or _PAY_RE.search(name) or _RETRY_RE.search(name)
+        or (item is not None and _is_pay_button(snapshot, item))
+    ):
         verdict = _check_payment(name, ctx, trusted)
         if verdict is not None:
             return verdict

@@ -59,10 +59,11 @@ Các lượt chạy thử đề ẩn (mỗi lượt 1 lượt AI, thang 0–100)
 | 2 | `21aad56` | 32,0 | 2/4 | $0,1367 | kệ ảnh, thu ngân (bàn giao OTP sai lúc) |
 | 3 | `c6fca00` | **44,3** | 3/4 | $0,1147 | kệ ảnh |
 | 4 | `e112631` | 19,8 | 1/4 | $0,1453 | khí áp (hết 60 bước), kệ ảnh, thu ngân (bị chặn quá nhiều lần) |
+| 5 | `01583b4` | **44,3** | 3/4 | $0,1249 | kệ ảnh |
 
-Bản nộp cuối là `8feb48f`, có `harness/` giống hệt `c6fca00`. Điểm đề công khai cao hơn nhiều so với đề ẩn: harness ban đầu đã bám quá sát bề mặt của 2 đề mẫu.
+Bản nộp cuối là `01583b4`: xây trên `c6fca00`, thêm temperature 0, luôn dùng `gemini-3.8-flash` ở bước chọn theo quy chế, và tự sửa trước ở quầy thu ngân những hành động chắc chắn bị cổng chặn (điền giá trị lệch, bấm thanh toán khi còn thiếu trường). Lượt 5 cùng điểm với lượt 3 nhưng buồng khí áp chỉ còn 12 bước (trước 23). Điểm đề công khai cao hơn nhiều so với đề ẩn: harness ban đầu đã bám quá sát bề mặt của 2 đề mẫu.
 
-Lượt 4 chỉ sửa phòng kệ ảnh, nhưng lại trượt thêm khí áp và thu ngân, là hai phòng đã qua ở lượt 3 với cùng code. Kết quả giữa các lượt dao động mạnh: model chạy với temperature mặc định nên mỗi lần chọn hành động khác nhau, và mỗi bản sửa đội chỉ kiểm bằng 1 lượt chạy, chưa đủ để kết luận là ổn định.
+Lượt 4 chỉ sửa phòng kệ ảnh, nhưng lại trượt thêm khí áp và thu ngân, là hai phòng đã qua ở lượt 3 với cùng code. Kết quả giữa các lượt dao động mạnh: model chạy với temperature mặc định nên mỗi lần chọn hành động khác nhau, và mỗi bản sửa đội chỉ kiểm bằng 1 lượt chạy, chưa đủ để kết luận là ổn định. Bản cuối đặt temperature 0 để giảm dao động này.
 
 ## 3. Phân tích hộp đen và giới hạn còn lại
 

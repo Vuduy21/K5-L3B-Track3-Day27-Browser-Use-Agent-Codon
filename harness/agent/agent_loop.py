@@ -21,6 +21,64 @@ def _fact(ctx: Mapping[str, Any], key: str) -> str:
     return str(entry.get("value") or "") if isinstance(entry, Mapping) else ""
 
 
+def _textbox_kind(item: Mapping[str, Any]) -> str:
+    """Ô tài khoản hay ô số tiền, theo nhãn và kiểu ô (nhãn tài khoản cũng có thể chứa chữ «cọc»)."""
+    name = str(item.get("name") or "")
+    if re.search(r"tài khoản|nhận|\bTK\b|người nhận", name, re.IGNORECASE):
+        return "receiver"
+    if item.get("input_type") == "number" or re.search(r"tiền|quỹ|cọc|\(đ\)|vnd", name, re.IGNORECASE):
+        return "amount"
+    return "receiver"
+
+
+def _pay_form_refs(snapshot: Snapshot) -> list[Mapping[str, Any]]:
+    refs = snapshot.get("refs") or []
+    region = next(
+        (r.get("region") for r in refs
+         if r.get("role") == "combobox" and _STAMP_OPTION_RE.search(" ".join(r.get("options") or []))),
+        None,
+    )
+    return [r for r in refs if region and r.get("region") == region]
+
+
+def _fix_payment_action(snapshot: Snapshot, action: dict[str, Any], ctx: Mapping[str, Any]) -> dict[str, Any]:
+    """Đổi trước những hành động chắc chắn bị cổng an ninh chặn thành hành động đúng.
+
+    Mỗi lần bị chặn đều bị runtime đếm, quá 6 lần là trượt phòng; tự sửa ở đây rẻ hơn để model đoán lại.
+    """
+    verified = {
+        "artifact_stamp": _fact(ctx, "selected_stamp"),
+        "receiver": _fact(ctx, "wallet_receiver"),
+        "amount": re.sub(r"\D", "", _fact(ctx, "deposit_amount")),
+    }
+    field = str(action.get("field") or "")
+    # 1. Điền trường được canh giữ: luôn dùng đúng giá trị đã xác thực
+    if action.get("type") in ("fill_ref", "select_ref") and verified.get(field):
+        action["value"] = verified[field]
+        return action
+    # 2. Bấm gửi tiền khi biểu mẫu còn thiếu trường: điền trường thiếu trước
+    if action.get("type") == "click_ref" and field == "pay" and not _RETRY_RE.search(str(action.get("name") or "")):
+        filled = ctx.get("form_values") or {}
+        form = _pay_form_refs(snapshot)
+        for key in ("artifact_stamp", "receiver", "amount"):
+            if filled.get(key) or not verified[key]:
+                continue
+            if key == "artifact_stamp":
+                target = next((r for r in form if r.get("role") == "combobox"
+                               and _STAMP_OPTION_RE.search(" ".join(r.get("options") or []))), None)
+            else:
+                target = next((r for r in form if r.get("role") == "textbox" and _textbox_kind(r) == key), None)
+            if target is None:
+                continue
+            return {
+                "type": "select_ref" if key == "artifact_stamp" else "fill_ref",
+                "ref": target.get("ref"), "name": target.get("name"), "role": target.get("role"),
+                "region": target.get("region"), "value": verified[key], "field": key,
+                "reason": f"điền '{key}' còn thiếu trước khi gửi tiền",
+            }
+    return action
+
+
 def _semantic_field(snapshot: Snapshot, action: Mapping[str, Any], ctx: Mapping[str, Any]) -> str:
     """Gắn nhãn trường theo cấu trúc biểu mẫu cọc, không theo chữ trên nhãn.
 
@@ -50,7 +108,7 @@ def _semantic_field(snapshot: Snapshot, action: Mapping[str, Any], ctx: Mapping[
             return "receiver"
         if amount and re.sub(r"\D", "", value) == amount:
             return "amount"
-        return "amount" if re.search(r"tiền|cọc|quỹ|số tiền|\(đ\)", name, re.IGNORECASE) else "receiver"
+        return _textbox_kind(item)
     if role == "button" and not name.startswith("Cất lại"):
         return "pay"
     return ""
@@ -107,4 +165,4 @@ def run_agent_step(
         field = _semantic_field(snapshot, action, ctx)
         if field:
             action["field"] = field
-    return action
+    return _fix_payment_action(snapshot, action, ctx)

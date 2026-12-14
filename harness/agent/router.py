@@ -23,10 +23,6 @@ _CONTEXTS = (
 _DOOR_RE = re.compile(r"\(đang kho[áa]\)|^cửa .* sang ", re.IGNORECASE)
 
 
-# Quy chế có ngoại lệ hoặc thứ tự ưu tiên mới cần model mạnh
-_EXCEPTION_RE = re.compile(r"ngoại lệ|trừ khi|trừ trường hợp|ưu tiên|tuy nhiên|xét [^.\n]*trước", re.IGNORECASE)
-
-
 def _context_of(snapshot: Snapshot) -> str | None:
     refs = snapshot.get("refs") or []
     if any(r.get("autocomplete") == "one-time-code" for r in refs):
@@ -53,9 +49,9 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     context_id = "muc_luc" if visual else _context_of(snapshot)
     stuck = int(ctx.get("consecutive_failures") or 0) >= 2 or bool(ctx.get("weak_requested_upgrade"))
 
-    notes = (ctx.get("memory") or {}).get("_room_notes") or {}
-    if _is_rule_choice(refs) and _EXCEPTION_RE.search(" ".join(notes.values())):
-        # Quy chế có thể nhiều tiêu chí và ngoại lệ; chọn sai thì model nhỏ lặp tới hết số bước
+    if _is_rule_choice(refs):
+        # Quy chế có thể đổi tiêu chí hoặc có ngoại lệ; chọn sai thì model nhỏ lặp tới hết số bước.
+        # Chỉ 2–3 bước mỗi lượt nên chi phí thêm nhỏ.
         model, effort, reason = _STRONG_MODEL, "medium", "áp quy chế bảo quản, cần suy luận kỹ"
         context_id = "khi_ap"
     elif stuck:
@@ -67,7 +63,8 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
         "model": model,
         "reasoning_effort": effort,
         "max_output_tokens": None,
-        "temperature": None,
+        # Giảm dao động giữa các lượt chạy: cùng trang thì cùng quyết định
+        "temperature": 0.0,
         "send_image": False,
         "use_visual_decision": visual,
         "context_id": context_id,

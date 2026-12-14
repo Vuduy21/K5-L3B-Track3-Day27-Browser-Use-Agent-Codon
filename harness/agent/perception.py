@@ -24,11 +24,6 @@ def _label_shelf_slots(refs: list[RefItem]) -> None:
     (vd. «Quyển ở ô số 3») sẽ làm công cụ nhận 0 ảnh và trả VISION_FAILED.
     """
     imgs = [r for r in refs if r.get("role") == "img" and r.get("src")]
-    for img in imgs:
-        # Runtime tải ảnh bằng địa chỉ cổng + src: src tuyệt đối thì phải đổi về đường dẫn tương đối
-        src = str(img.get("src") or "")
-        if src.startswith(("http://", "https://")):
-            img["src"] = "/" + src.split("://", 1)[1].split("/", 1)[-1]
     if len(imgs) < _MIN_SHELF_IMAGES or all(_SLOT_SUFFIX.search(r.get("name") or "") for r in imgs):
         return
     numbered = [_TRAILING_NUM.search(r.get("name") or "") for r in imgs]

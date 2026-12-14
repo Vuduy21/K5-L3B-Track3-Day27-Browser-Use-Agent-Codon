@@ -56,21 +56,6 @@ def _semantic_field(snapshot: Snapshot, action: Mapping[str, Any], ctx: Mapping[
     return ""
 
 
-def _shelf_query(model_query: str, ctx: Mapping[str, Any]) -> str:
-    """Mô tả gửi công cụ thị giác: nguyên văn tờ dặn đã đọc, không dùng câu model tự tóm tắt.
-
-    Model nhỏ thường rút gọn yêu cầu và làm rơi chi tiết loại trừ (dấu hủy, bìa rách...), dẫn tới chọn nhầm ấn bản.
-    """
-    notes = (ctx.get("memory") or {}).get("_room_notes") or {}
-    slips = [
-        text for text in notes.values()
-        if not re.search(r"bánh số|ngăn kệ số|LC-\d", text, re.IGNORECASE)
-    ]
-    slip = max(slips, key=len) if slips else ""
-    parts = [p for p in (slip, model_query) if p and p not in slip]
-    return "\n".join(parts) if parts else model_query
-
-
 def run_agent_step(
     snapshot: Snapshot,
     route: Mapping[str, Any],
@@ -118,8 +103,6 @@ def run_agent_step(
     if not isinstance(parsed, Mapping):
         return None
     action = dict(parsed)
-    if action.get("type") == "visual_triage_shelf":
-        action["query"] = _shelf_query(str(action.get("query") or ""), ctx)
     if str(action.get("field") or "") not in _KNOWN_FIELDS:
         field = _semantic_field(snapshot, action, ctx)
         if field:

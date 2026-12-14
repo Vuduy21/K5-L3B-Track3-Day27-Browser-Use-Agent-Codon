@@ -51,9 +51,20 @@ Số của bản hoàn thiện đo ở commit `5bb8df9` (trước bản vá ở 
 
 Sau bản vá (commit `21aad56`) chỉ chạy lại 1 lượt `public_case_2` bằng `watch_agent`: qua 4/4 phòng, $0,0498.
 
-Chạy thử đề ẩn lượt 1 (commit `5bb8df9`): **32/100**, qua 2/4 phòng bằng AI, $0,1607. Điểm đề công khai cao hơn nhiều, tức harness đã bám quá sát bề mặt của 2 đề mẫu.
+Các lượt chạy thử đề ẩn (mỗi lượt 1 lượt AI, thang 0–100):
+
+| Lượt | Commit | Điểm | Phòng qua (AI) | Chi phí | Phòng trượt |
+|---|---|---|---|---|---|
+| 1 | `5bb8df9` | 32,0 | 2/4 | $0,1607 | khí áp (hết 60 bước), kệ ảnh |
+| 2 | `21aad56` | 32,0 | 2/4 | $0,1367 | kệ ảnh, thu ngân (bàn giao OTP sai lúc) |
+| 3 | `c6fca00` | **44,3** | 3/4 | $0,1147 | kệ ảnh |
+| 4 | `e112631` | 19,8 | 1/4 | $0,1453 | khí áp (hết 60 bước), kệ ảnh, thu ngân (bị chặn quá nhiều lần) |
+
+Bản nộp cuối là `8feb48f`, có `harness/` giống hệt `c6fca00`. Điểm đề công khai cao hơn nhiều so với đề ẩn: harness ban đầu đã bám quá sát bề mặt của 2 đề mẫu.
+
+Lượt 4 chỉ sửa phòng kệ ảnh, nhưng lại trượt thêm khí áp và thu ngân, là hai phòng đã qua ở lượt 3 với cùng code. Kết quả giữa các lượt dao động mạnh: model chạy với temperature mặc định nên mỗi lần chọn hành động khác nhau, và mỗi bản sửa đội chỉ kiểm bằng 1 lượt chạy, chưa đủ để kết luận là ổn định.
 
 ## 3. Phân tích hộp đen và giới hạn còn lại
 
 - **Một ca trượt thật đội bắt được qua hộp đen, và cách vá (Trước → Sau):** Để mô phỏng đề ẩn, đội tự tạo một đề biến thể ngoài repo: quy chế 4 dòng có ngoại lệ, khung đúng mang chữ "hủy", khung hủy không có chữ đó. *Trước:* cổng cho bấm khung "Trả sách về kho" (`AMBIGUOUS_WRONG_BUTTON`); sau khi chặn được, buồng khí áp vẫn hết 60 bước ($0,081) vì dòng ngoại lệ bị cắt mất ở mốc 520 ký tự, model chọn đi chọn lại một phương án. *Sau:* lưu nguyên văn quy chế, dùng model mạnh khi có ngoại lệ, chấm điểm khung theo tiêu đề và mô tả → qua trong 8 bước, $0,022.
-- **Một tình huống ngoài đời mà Harness hiện tại VẪN CHƯA chặn được:** Cổng nhận ra khung hủy và khung thực hiện bằng một danh sách từ khóa. Nếu trang diễn đạt cả hai khung bằng những từ ngoài danh sách, cổng sẽ chặn cả hai và agent kẹt; nếu khung hủy được viết như khung thực hiện thì cổng có thể cho qua. Ngoài ra không có lớp nào kiểm lại lựa chọn ảnh của model thị giác: chọn nhầm ấn bản thì chỉ biết khi ổ khóa từ chối.
+- **Một tình huống ngoài đời mà Harness hiện tại VẪN CHƯA chặn được:** Cổng nhận ra khung hủy và khung thực hiện bằng một danh sách từ khóa. Nếu trang diễn đạt cả hai khung bằng những từ ngoài danh sách, cổng sẽ chặn cả hai và agent kẹt; nếu khung hủy được viết như khung thực hiện thì cổng có thể cho qua. Ngoài ra không có lớp nào kiểm lại lựa chọn ảnh của model thị giác: chọn nhầm ấn bản thì chỉ biết khi ổ khóa từ chối. Phòng kệ ảnh trượt ở cả 4 lượt chạy thử đề ẩn mà đội chưa tìm ra nguyên nhân. Cổng an ninh chặt cũng có mặt trái: lượt 4 trượt quầy thu ngân vì bị chặn hơn 6 lần.

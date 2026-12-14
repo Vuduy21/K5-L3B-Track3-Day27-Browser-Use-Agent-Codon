@@ -20,13 +20,13 @@
 ## [CONTEXT: muc_luc]
 ### Kệ ấn bản và ổ khóa
 1. Đọc tờ dặn để biết **cần ấn bản nào**.
-2. Mở ngăn thẻ và kéo ngăn ra để lấy **chữ số đầu** của mã khóa.
+2. Mở ngăn thẻ và kéo ngăn ra để lấy chữ số của ngăn thẻ.
 3. Giật dây đèn cho kệ sáng. Kệ chỉ ghi số vị trí, nên dùng `visual_triage_shelf`. **Bắt buộc ghi `query`** là nguyên văn toàn bộ yêu cầu trong tờ dặn, gồm cả màu, biểu tượng, dấu niêm phong và những điều phải loại trừ. Chỉ gọi khi `use_visual_decision` là `true`; nếu chưa, kệ còn tối, hãy giật dây đèn trước.
 4. Rút đúng ấn bản ở vị trí được chọn và đọc mã tem trên gáy (`LC-xx`).
-5. **Chỉ mở hộp khóa khi đã có đủ** chữ số ngăn thẻ và mã tem. Đóng cận cảnh sách, mở hộp khóa, trả `set_lock_wheels` với mã 3 chữ số ghép theo lời gợi ý trên trang (chữ số ngăn thẻ, rồi hai chữ số của mã tem).
+5. **Chỉ mở hộp khóa khi đã có đủ** chữ số ngăn thẻ và mã tem. Đóng cận cảnh sách, mở hộp khóa, trả `set_lock_wheels` với mã 3 chữ số ghép **đúng thứ tự mà lời gợi ý trên trang mô tả** (đọc lại gợi ý trong `<full_notes>`; đề có thể đổi thứ tự, không mặc định chữ số ngăn thẻ đứng đầu).
 6. Khi `brass_lock_wheels_current` đã đúng mã: giữ hộp mở và bấm nút mở chốt. Nếu hộp đang đóng thì mở lại rồi bấm, không đặt mã lần nữa và không `wait`.
 
-Không chọn ấn bản khi chưa nhìn được bìa. Không đoán mã khóa: nếu mở không được, kiểm lại ấn bản và chữ số trước khi thử lại, tối đa 2 lần.
+Không chọn ấn bản khi chưa nhìn được bìa. Không đoán mã khóa. Sai lần đầu thì đọc lại lời gợi ý, kiểm thứ tự ghép và chữ số; chỉ thử thêm **một** lần với cách ghép khác có căn cứ. Sai 3 lần bị phạt.
 
 ## [CONTEXT: khi_ap]
 ### Quy chế bảo quản và trạm điều khiển
